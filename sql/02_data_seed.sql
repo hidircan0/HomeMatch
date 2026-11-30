@@ -85,4 +85,65 @@ INSERT INTO household_rules(post_id,smoking_allowed,pets_allowed,sleep_schedule,
 ('20000000-0000-4000-8000-000000000021',false,true,'flexible','tidy','rare'),
 ('20000000-0000-4000-8000-000000000022',false,false,'early','average','sometimes')
 ON CONFLICT DO NOTHING;
+
+-- Add 30 deterministic, varied listings (IDs 23–52): 15 seekers and 15 offers.
+-- Combined with the explicit examples above, the seed covers 52 posts and 116+
+-- rows across users, listings, and preference subtypes. Safe to re-run.
+DO $$
+DECLARE
+  i INTEGER;
+  post_uuid UUID;
+  author_uuid UUID;
+  city_value TEXT;
+  district_value TEXT;
+  city_values TEXT[] := ARRAY['İstanbul','İstanbul','Ankara','İzmir','Bursa'];
+  district_values TEXT[] := ARRAY['Kadıköy','Beşiktaş','Çankaya','Bornova','Nilüfer'];
+BEGIN
+  FOR i IN 23..37 LOOP
+    post_uuid := ('20000000-0000-4000-8000-' || lpad(i::TEXT,12,'0'))::UUID;
+    author_uuid := ('10000000-0000-4000-8000-' || lpad((((i-23)%12)+1)::TEXT,12,'0'))::UUID;
+    city_value := city_values[((i-23)%5)+1];
+    district_value := district_values[((i-23)%5)+1];
+    INSERT INTO roommate_posts
+      (post_id,author_user_id,post_type,title,description,city,district,available_from,monthly_budget,utilities_note,is_active)
+    VALUES
+      (post_uuid,author_uuid,'looking_for_room',
+       format('%s %s için oda arıyorum',district_value,city_value),
+       format('%s ilçesinde toplu taşımaya yakın, uzun süre kalabileceğim bir oda arıyorum. Bütçem ve taşınma tarihim esnektir.',district_value),
+       city_value,district_value,CURRENT_DATE + ((i % 75)+10),
+       (12000 + ((i*613)%12500))::NUMERIC(10,2),'',true)
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO seeker_lifestyles(post_id,smokes,has_pets,sleep_schedule,cleanliness,guest_frequency)
+    VALUES (post_uuid,false,(i%5=0),
+      CASE i%3 WHEN 0 THEN 'early' WHEN 1 THEN 'flexible' ELSE 'night_owl' END,
+      CASE i%3 WHEN 0 THEN 'tidy' WHEN 1 THEN 'average' ELSE 'relaxed' END,
+      CASE i%3 WHEN 0 THEN 'rare' WHEN 1 THEN 'sometimes' ELSE 'often' END)
+    ON CONFLICT DO NOTHING;
+  END LOOP;
+
+  FOR i IN 38..52 LOOP
+    post_uuid := ('20000000-0000-4000-8000-' || lpad(i::TEXT,12,'0'))::UUID;
+    author_uuid := ('10000000-0000-4000-8000-' || lpad((((i-38+5)%12)+1)::TEXT,12,'0'))::UUID;
+    city_value := city_values[((i-38)%5)+1];
+    district_value := district_values[((i-38)%5)+1];
+    INSERT INTO roommate_posts
+      (post_id,author_user_id,post_type,title,description,city,district,available_from,monthly_share,room_type,total_roommates,utilities_note,is_active)
+    VALUES
+      (post_uuid,author_uuid,'looking_for_roommate',
+       format('%s bölgesinde paylaşımlı evde oda',district_value),
+       format('%s ilçesindeki evimizde bir oda boş. Ortak yaşam kurallarına uyacak, iletişime açık bir ev arkadaşı arıyoruz.',district_value),
+       city_value,district_value,CURRENT_DATE + ((i % 75)+10),
+       (11000 + ((i*577)%12000))::NUMERIC(10,2),'private',((i%3)+1),
+       CASE i%2 WHEN 0 THEN 'Aidat dahil, faturalar paylaşılır.' ELSE 'İnternet dahil, diğer faturalar paylaşılır.' END,true)
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO household_rules(post_id,smoking_allowed,pets_allowed,sleep_schedule,cleanliness,guest_frequency)
+    VALUES (post_uuid,false,(i%4=0),
+      CASE i%3 WHEN 0 THEN 'early' WHEN 1 THEN 'flexible' ELSE 'night_owl' END,
+      CASE i%3 WHEN 0 THEN 'tidy' WHEN 1 THEN 'average' ELSE 'relaxed' END,
+      CASE i%3 WHEN 0 THEN 'rare' WHEN 1 THEN 'sometimes' ELSE 'often' END)
+    ON CONFLICT DO NOTHING;
+  END LOOP;
+END $$;
 COMMIT;
