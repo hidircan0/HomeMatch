@@ -53,7 +53,7 @@ psql "$DATABASE_URL" -f sql/001_schema.sql
 psql "$DATABASE_URL" -f sql/002_seed.sql
 ```
 
-Use either the standalone DDL or Alembic migrations to initialize a database, not both. The seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
+Use either the standalone DDL or Alembic migrations to initialize a database, not both. To add the sample data to an already initialized database, run only `psql "$DATABASE_URL" -f sql/002_seed.sql`; fixed IDs and `ON CONFLICT DO NOTHING` make reruns safe. The seed now provides 22 listings across İstanbul, Ankara, İzmir, and Bursa. Seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
 
 ### Publish through Cloudflare Tunnel
 
