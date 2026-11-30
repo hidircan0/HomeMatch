@@ -46,14 +46,16 @@ PostgreSQL is available on host port `5433` (container port `5432`). The API use
 
 ### Run the standalone SQL files
 
-For a manual lab setup, create an empty PostgreSQL database and apply the schema and sample listings in order. From the host, connect through the published port (5433); the Compose-only URL using hostname `db` is for containers:
+For a standalone host PostgreSQL database, export the database/user values in your shell. `psql` will prompt for the password; no credential is embedded in the command or added to `.env`:
 
 ```sh
-psql 'postgresql://homematch:homematch_dev@localhost:5433/homematch' -f sql/01_schema_ddl.sql
-psql 'postgresql://homematch:homematch_dev@localhost:5433/homematch' -f sql/02_data_seed.sql
+export POSTGRES_DB=your_database
+export POSTGRES_USER=your_user
+psql "host=localhost port=5433 dbname=$POSTGRES_DB user=$POSTGRES_USER" -f sql/01_schema_ddl.sql
+psql "host=localhost port=5433 dbname=$POSTGRES_DB user=$POSTGRES_USER" -f sql/02_data_seed.sql
 ```
 
-Replace the sample host connection values when `.env` uses custom credentials. Use either the standalone DDL or Alembic migrations to initialize a database, not both. After starting Compose (which initializes with Alembic), add sample data with `docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/02_data_seed.sql`. Fixed IDs and `ON CONFLICT DO NOTHING` make seed reruns safe. The seed provides 52 listings across İstanbul, Ankara, İzmir, and Bursa, plus users and subtype preferences. Seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
+Use either the standalone DDL or Alembic migrations to initialize a database, not both. After starting Compose (which initializes with Alembic), add sample data with `docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/02_data_seed.sql`. Fixed IDs in the seed are deterministic fixture data; `ON CONFLICT DO NOTHING` makes reruns safe. The seed provides 52 listings across İstanbul, Ankara, İzmir, and Bursa, plus users and subtype preferences. Seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
 
 ### Publish through Cloudflare Tunnel
 
