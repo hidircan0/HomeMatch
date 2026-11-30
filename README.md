@@ -55,7 +55,7 @@ psql "host=localhost port=5433 dbname=$POSTGRES_DB user=$POSTGRES_USER" -f sql/0
 psql "host=localhost port=5433 dbname=$POSTGRES_DB user=$POSTGRES_USER" -f sql/02_data_seed.sql
 ```
 
-Use either the standalone DDL or Alembic migrations to initialize a database, not both. After starting Compose (which initializes with Alembic), add sample data with `docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/02_data_seed.sql`. Fixed IDs in the seed are deterministic fixture data; `ON CONFLICT DO NOTHING` makes reruns safe. The seed provides 52 listings across İstanbul, Ankara, İzmir, and Bursa, plus users and subtype preferences. Seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
+Use either the standalone DDL or Alembic migrations to initialize a database, not both. After starting Compose (which initializes with Alembic), add sample data with `docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/02_data_seed.sql`. Fixed IDs in the seed are deterministic fixture data; `ON CONFLICT DO NOTHING` makes reruns safe. The seed provides 52 listings across İstanbul, Ankara, İzmir, and Bursa, plus users and subtype preferences. Seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
 
 ### Publish through Cloudflare Tunnel
 

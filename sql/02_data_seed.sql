@@ -18,8 +18,8 @@ INSERT INTO users (user_id,email,password_hash,display_name,intro) VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO roommate_posts (post_id,author_user_id,post_type,title,description,city,district,available_from,monthly_budget,utilities_note,is_active) VALUES
-('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','looking_for_room','Kadıköy yakınında oda arıyorum','Metroya yakın, aydınlık ve uzun dönem kalabileceğim bir oda arıyorum. Ev arkadaşlarıyla ortak alanları paylaşmaya hazırım.','İstanbul','Kadıköy','2026-12-15',18000,true),
-('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000004','looking_for_room','Beşiktaş veya Şişli’de oda','Ulaşımı kolay, eşyalı oda arıyorum. Hafta içi çalışıyorum ve sakin bir ev tercih ederim.','İstanbul','Beşiktaş','2027-01-01',22000,true),
+('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','looking_for_room','Kadıköy yakınında oda arıyorum','Metroya yakın, aydınlık ve uzun dönem kalabileceğim bir oda arıyorum. Ev arkadaşlarıyla ortak alanları paylaşmaya hazırım.','İstanbul','Kadıköy','2026-12-15',18000,'',true),
+('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000004','looking_for_room','Beşiktaş veya Şişli’de oda','Ulaşımı kolay, eşyalı oda arıyorum. Hafta içi çalışıyorum ve sakin bir ev tercih ederim.','İstanbul','Beşiktaş','2027-01-01',22000,'',true),
 ('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','looking_for_room','Ankara’da kısa dönem oda arayışı','İş başlangıcım için Çankaya civarında oda arıyorum. Ev içinde temiz ve saygılı bir düzen benim için önemli.','Ankara','Çankaya','2027-01-10',15000,'',true)
 ON CONFLICT DO NOTHING;
 
