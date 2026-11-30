@@ -159,7 +159,7 @@ class Favorite(Base):
 
 class Conversation(Base):
     __tablename__ = "conversations"
-    __table_args__ = (UniqueConstraint("post_id", "starter_id", name="uq_conversation_post_starter"),)
+    __table_args__ = (UniqueConstraint("post_id", "starter_user_id", name="uq_conversation_post_starter"),)
 
     id: Mapped[uuid.UUID] = mapped_column("conversation_id", Uuid, primary_key=True, default=uuid.uuid4)
     post_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("roommate_posts.post_id", ondelete="CASCADE"), index=True)
