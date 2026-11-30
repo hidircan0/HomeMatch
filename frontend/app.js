@@ -310,10 +310,37 @@ function createPost() {
 async function showMine() {
   try {
     const posts = await api("/me/posts");
-    open(t("mine"), posts.length ? posts.map(post => '<div class="post-card"><div class="card-body"><span class="badge">' + (post.is_active ? (state.lang === "tr" ? "Yayında" : "Active") : (state.lang === "tr" ? "Kapalı" : "Closed")) + '</span><h3>' + escapeHtml(post.title) + '</h3><button class="button button-light" data-match="' + escapeHtml(post.id) + '">' + t("match") + '</button> <button class="button button-light" data-toggle-post="' + escapeHtml(post.id) + '" data-active="' + post.is_active + '">' + t(post.is_active ? "close" : "reopen") + "</button></div></div>").join("") : '<div class="empty">' + t("none") + "</div>");
+    open(t("mine"), posts.length ? posts.map(post => '<div class="post-card"><div class="card-body"><span class="badge">' + (post.is_active ? (state.lang === "tr" ? "Yayında" : "Active") : (state.lang === "tr" ? "Kapalı" : "Closed")) + '</span><h3>' + escapeHtml(post.title) + '</h3><button class="button button-light" data-match="' + escapeHtml(post.id) + '">' + t("match") + '</button> <button class="button button-light" data-edit-post="' + escapeHtml(post.id) + '">' + (state.lang === "tr" ? "Düzenle" : "Edit") + '</button> <button class="button button-light" data-toggle-post="' + escapeHtml(post.id) + '" data-active="' + post.is_active + '">' + t(post.is_active ? "close" : "reopen") + '</button> <button class="button button-light" data-delete-post="' + escapeHtml(post.id) + '">' + (state.lang === "tr" ? "Sil" : "Delete") + "</button></div></div>").join("") : '<div class="empty">' + t("none") + "</div>");
     document.querySelectorAll("[data-match]").forEach(button => button.onclick = () => api("/posts/" + button.dataset.match + "/matches").then(matches => open(t("match"), cards(matches,true) || t("noresult"))).catch(error => alert(error.message)));
     document.querySelectorAll("[data-toggle-post]").forEach(button => button.onclick = async () => {
       try { await api("/posts/" + button.dataset.togglePost, { method:"PATCH", body:JSON.stringify({ is_active:button.dataset.active !== "true" }) }); await showMine(); }
+      catch (error) { alert(error.message); }
+    });
+    document.querySelectorAll("[data-edit-post]").forEach(button => button.onclick = async () => {
+      try {
+        const post = posts.find(item => item.id === button.dataset.editPost);
+        if (!post) throw new Error(t("error"));
+        const content = '<form id="edit-post-form"><div class="form-grid">' +
+          field("title", t("posttitle"), "text", true, post.title) +
+          field("city", t("city"), "text", true, post.city) +
+          field("district", t("district"), "text", true, post.district) +
+          field("description", t("desc"), "textarea", true) +
+          '</div><p class="status" id="edit-post-error" role="status"></p><div class="form-actions"><button class="button button-dark">' + (state.lang === "tr" ? "Kaydet" : "Save") + '</button></div></form>';
+        open(state.lang === "tr" ? "İlanı düzenle" : "Edit listing", content);
+        document.querySelector('[name="description"]').value = post.description;
+        document.querySelector("#edit-post-form").onsubmit = async event => {
+          event.preventDefault();
+          const values = Object.fromEntries(new FormData(event.currentTarget));
+          try {
+            await api("/posts/" + post.id, { method:"PATCH", body:JSON.stringify(values) });
+            await showMine();
+          } catch (error) { document.querySelector("#edit-post-error").textContent = error.message; }
+        };
+      } catch (error) { alert(error.message); }
+    });
+    document.querySelectorAll("[data-delete-post]").forEach(button => button.onclick = async () => {
+      if (!confirm(state.lang === "tr" ? "Bu ilan kalıcı olarak silinsin mi?" : "Permanently delete this listing?")) return;
+      try { await api("/posts/" + button.dataset.deletePost, { method:"DELETE" }); await showMine(); }
       catch (error) { alert(error.message); }
     });
   } catch (error) { alert(error.message); }
