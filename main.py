@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from config import settings
-from routers import auth, health, messaging, me, posts, translation
+from routers import analytics, auth, health, messaging, me, posts, translation
 
 app = FastAPI(
     title="HomeMatch API",
@@ -19,3 +19,4 @@ app.include_router(posts.router)
 app.include_router(me.router)
 app.include_router(messaging.router)
 app.include_router(translation.router)
+app.include_router(analytics.router)

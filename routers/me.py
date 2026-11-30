@@ -34,7 +34,8 @@ def list_favorites(user: User = Depends(get_current_user), db: Session = Depends
 
 @router.put("/favorites/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
 def add_favorite(post_id: uuid.UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    post = db.get(RoommatePost, post_id)
+    # Serialize favorites against listing deletion; the row lock lasts through commit.
+    post = db.scalar(select(RoommatePost).where(RoommatePost.id == post_id).with_for_update())
     if post is None or not post.is_active:
         raise HTTPException(status_code=404, detail="İlan bulunamadı.")
     favorite = db.scalar(select(Favorite).where(Favorite.user_id == user.id, Favorite.post_id == post_id))
