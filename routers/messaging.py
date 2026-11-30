@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database import get_db
+from database_errors import commit_or_raise_http
 from models import Conversation, Message, RoommatePost, User
 from schemas.messaging import ConversationOut, MessageCreate, MessageOut
 from security import get_current_user
@@ -42,7 +43,7 @@ def start_conversation(
     if conversation is None:
         conversation = Conversation(post_id=post.id, starter_id=user.id)
         db.add(conversation)
-        db.commit()
+        commit_or_raise_http(db)
         db.refresh(conversation)
     other_user = db.get(User, post.author_id)
     return ConversationOut(
@@ -109,6 +110,6 @@ def send_message(
         raise HTTPException(status_code=422, detail="Mesaj boş olamaz.")
     message = Message(conversation_id=conversation.id, sender_id=user.id, body=body)
     db.add(message)
-    db.commit()
+    commit_or_raise_http(db)
     db.refresh(message)
     return message

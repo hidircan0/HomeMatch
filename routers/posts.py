@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from database import get_db
+from database_errors import commit_or_raise_http
 from models import PostImage, PostType, RoommatePost, User
 from schemas.posts import MatchOut, PostCreate, PostDetailOut, PostOut, PostProfileOut, PostUpdate, ProfileOut, PublicPostOut
 from security import get_current_user
@@ -91,7 +92,7 @@ def create_post(payload: PostCreate, user: User = Depends(get_current_user), db:
     values["district"] = values["district"].strip()
     post = RoommatePost(author_id=user.id, **values)
     db.add(post)
-    db.commit()
+    commit_or_raise_http(db)
     db.refresh(post)
     return _post_out(post)
 
@@ -158,7 +159,7 @@ def update_post(
         raise HTTPException(status_code=422, detail="Ev arıyorum ilanında bütçe ve yaşam tarzı gereklidir.")
     if post.post_type == PostType.LOOKING_FOR_ROOMMATE and (post.monthly_share is None or post.household_rules is None):
         raise HTTPException(status_code=422, detail="Ev arkadaşı arıyorum ilanında kişi başı kira ve ev kuralları gereklidir.")
-    db.commit()
+    commit_or_raise_http(db)
     db.refresh(post)
     return _post_out(post)
 
@@ -171,7 +172,7 @@ def delete_post(post_id: uuid.UUID, user: User = Depends(get_current_user), db: 
     for image in post.images:
         delete_image(image.object_key)
     db.delete(post)
-    db.commit()
+    commit_or_raise_http(db)
 
 
 @router.post("/{post_id}/images", response_model=dict, status_code=status.HTTP_201_CREATED)
@@ -199,7 +200,7 @@ async def upload_post_image(
     image = PostImage(post_id=post.id, object_key=object_key, content_type=file.content_type)
     db.add(image)
     try:
-        db.commit()
+        commit_or_raise_http(db)
     except Exception:
         db.rollback()
         delete_image(object_key)
@@ -221,7 +222,7 @@ def delete_post_image(
         raise HTTPException(status_code=404, detail="Fotoğraf bulunamadı.")
     delete_image(image.object_key)
     db.delete(image)
-    db.commit()
+    commit_or_raise_http(db)
 
 
 @router.get("/{post_id}/matches", response_model=list[MatchOut])

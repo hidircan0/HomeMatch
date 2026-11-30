@@ -3,6 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database import get_db
+from database_errors import commit_or_raise_http
 from models import User
 from schemas.auth import LoginRequest, PasswordChangeRequest, ProfileUpdate, RegisterRequest, TokenOut, UserOut
 from security import create_access_token, get_current_user, hash_password, verify_password
@@ -22,7 +23,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         intro=payload.intro.strip(),
     )
     db.add(user)
-    db.commit()
+    commit_or_raise_http(db)
     db.refresh(user)
     return TokenOut(access_token=create_access_token(user.id), user=user)
 
@@ -44,7 +45,7 @@ def me(user: User = Depends(get_current_user)):
 def update_me(payload: ProfileUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     user.display_name = payload.display_name.strip()
     user.intro = payload.intro.strip()
-    db.commit()
+    commit_or_raise_http(db)
     db.refresh(user)
     return user
 
@@ -60,4 +61,4 @@ def change_password(
     if verify_password(payload.new_password, user.password_hash):
         raise HTTPException(status_code=400, detail="Yeni parola mevcut paroladan farklı olmalı.")
     user.password_hash = hash_password(payload.new_password)
-    db.commit()
+    commit_or_raise_http(db)

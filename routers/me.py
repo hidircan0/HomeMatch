@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database import get_db
+from database_errors import commit_or_raise_http
 from models import Favorite, RoommatePost, User
 from routers.posts import _post_out
 from schemas.posts import PostOut
@@ -39,7 +40,7 @@ def add_favorite(post_id: uuid.UUID, user: User = Depends(get_current_user), db:
     favorite = db.scalar(select(Favorite).where(Favorite.user_id == user.id, Favorite.post_id == post_id))
     if favorite is None:
         db.add(Favorite(user_id=user.id, post_id=post_id))
-        db.commit()
+        commit_or_raise_http(db)
 
 
 @router.delete("/favorites/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -47,4 +48,4 @@ def remove_favorite(post_id: uuid.UUID, user: User = Depends(get_current_user), 
     favorite = db.scalar(select(Favorite).where(Favorite.user_id == user.id, Favorite.post_id == post_id))
     if favorite is not None:
         db.delete(favorite)
-        db.commit()
+        commit_or_raise_http(db)
