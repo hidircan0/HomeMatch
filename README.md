@@ -34,11 +34,11 @@ cp .env.example .env
 docker compose up --build
 ```
 
-- Web app: <http://localhost:8080>
-- API: <http://localhost:8000>
-- API docs: <http://localhost:8000/docs>
-- OpenAPI JSON: <http://localhost:8000/openapi.json>
-- PostgreSQL: `localhost:5432`
+- Web app: <http://localhost:8082>
+- API: <http://localhost:8009>
+- API docs: <http://localhost:8009/docs>
+- OpenAPI JSON: <http://localhost:8009/openapi.json>
+- PostgreSQL: `localhost:5433`
 
 The API waits for PostgreSQL, then applies Alembic migrations before starting. PostgreSQL data and uploaded images persist in named Docker volumes. Stop containers with `docker compose down`; remove local database and images with `docker compose down --volumes`.
 
@@ -46,14 +46,14 @@ PostgreSQL is available on host port `5433` (container port `5432`). The API use
 
 ### Run the standalone SQL files
 
-For a manual lab setup, create an empty PostgreSQL database and apply the schema and sample listings in order:
+For a manual lab setup, create an empty PostgreSQL database and apply the schema and sample listings in order. From the host, connect through the published port (5433); the Compose-only URL using hostname `db` is for containers:
 
 ```sh
-psql "$DATABASE_URL" -f sql/001_schema.sql
-psql "$DATABASE_URL" -f sql/002_seed.sql
+psql 'postgresql://homematch:homematch_dev@localhost:5433/homematch' -f sql/01_schema_ddl.sql
+psql 'postgresql://homematch:homematch_dev@localhost:5433/homematch' -f sql/02_data_seed.sql
 ```
 
-Use either the standalone DDL or Alembic migrations to initialize a database, not both. To add the sample data to an already initialized database, run only `psql "$DATABASE_URL" -f sql/002_seed.sql`; fixed IDs and `ON CONFLICT DO NOTHING` make reruns safe. The seed now provides 22 listings across İstanbul, Ankara, İzmir, and Bursa. Seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
+Replace the sample host connection values when `.env` uses custom credentials. Use either the standalone DDL or Alembic migrations to initialize a database, not both. After starting Compose (which initializes with Alembic), add sample data with `docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/02_data_seed.sql`. Fixed IDs and `ON CONFLICT DO NOTHING` make seed reruns safe. The seed provides 52 listings across İstanbul, Ankara, İzmir, and Bursa, plus users and subtype preferences. Seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
 
 ### Publish through Cloudflare Tunnel
 
@@ -84,6 +84,7 @@ All request and response payloads are JSON except photo uploads (`multipart/form
 | --- | --- | --- | --- |
 | `GET` | `/health` | Public | Process health |
 | `GET` | `/health/ready` | Public | API and PostgreSQL readiness |
+| `GET` | `/analytics/dashboard` | Public | Live KPIs and city/type summaries from PostgreSQL views |
 | `POST` | `/translate` | Public | Translate up to 450 characters between Turkish and English via MyMemory |
 | `POST` | `/auth/register` | Public | Create an account and return token |
 | `POST` | `/auth/login` | Public | Sign in and return token |
@@ -112,6 +113,10 @@ Post type values are `looking_for_room` and `looking_for_roommate`. Registration
 .
 ├── frontend/             # Static responsive client and Nginx API proxy
 ├── sql/                  # Standalone PostgreSQL DDL and demo seed listings
+│   ├── 01_schema_ddl.sql
+│   ├── 02_data_seed.sql
+│   ├── 03_business_queries.sql
+│   └── 04_concurrency_demo.sql
 ├── models/               # SQLAlchemy entities
 ├── migrations/           # Alembic schema migrations
 ├── routers/              # Auth, posts, profile, health, and messaging routes
@@ -122,6 +127,6 @@ Post type values are `looking_for_room` and `looking_for_roommate`. Registration
 └── main.py               # FastAPI app and route registration
 ```
 
-The schema, ERD relationship summary, 3NF reasoning, representative JOIN/GROUP BY/transaction SQL, and AI Final Audit pros/cons are in [SQL_FINAL_AUDIT.md](SQL_FINAL_AUDIT.md).
+The extracted course criteria are in [Lab3_Specification.md](Lab3_Specification.md). The complete rubric traceability, typed ERD, 3NF proofs, business rules, privacy/numbering assessment, differentiation, evolution log, audit, role reflection drafts, and defense checklist are in [LAB3_FINAL_DOSSIER.md](LAB3_FINAL_DOSSIER.md). The compact AI pros/cons review is in [SQL_FINAL_AUDIT.md](SQL_FINAL_AUDIT.md).
 
 The first migration runs automatically in Compose. When changing database models, create and review a new Alembic migration before shipping the change. This is an MVP foundation; it does not include moderation, payment collection, rent transfers, or real-time messaging.
