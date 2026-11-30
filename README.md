@@ -129,6 +129,6 @@ Post type values are `looking_for_room` and `looking_for_roommate`. Registration
 └── main.py               # FastAPI app and route registration
 ```
 
-The extracted course criteria are in [Lab3_Specification.md](Lab3_Specification.md). The complete rubric traceability, typed ERD, 3NF proofs, business rules, privacy/numbering assessment, differentiation, evolution log, audit, role reflection drafts, and defense checklist are in [LAB3_FINAL_DOSSIER.md](LAB3_FINAL_DOSSIER.md). The compact AI pros/cons review is in [SQL_FINAL_AUDIT.md](SQL_FINAL_AUDIT.md).
+The extracted course criteria are in [Lab3_Specification.md](Lab3_Specification.md). This README documents the project layout, setup, API, PostgreSQL scripts, and application workflow.
 
 The first migration runs automatically in Compose. When changing database models, create and review a new Alembic migration before shipping the change. This is an MVP foundation; it does not include moderation, payment collection, rent transfers, or real-time messaging.
