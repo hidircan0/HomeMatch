@@ -1,89 +1,33 @@
-# Database Systems I — Lab 3 Technical Audit
+# HomeMatch — AI Final System Audit
 
-## Scope and findings
+The full criterion-by-criterion analysis, typed Crow's Foot ERD, mathematical normalization proofs, BR traceability matrix, legal/privacy scope, SQL/query reasoning, evolution log, and role reflection drafts are maintained in [LAB3_FINAL_DOSSIER.md](LAB3_FINAL_DOSSIER.md). The extracted source criteria are recorded in [Lab3_Specification.md](Lab3_Specification.md).
 
-- The repository already had a FastAPI/PostgreSQL application, Alembic migrations, Docker Compose, and a static HTML/JS client.
-- There was no standalone `/sql` DDL or representative seed dataset. Added `sql/001_schema.sql` and `sql/002_seed.sql`.
-- Write endpoints committed directly and did not map PostgreSQL integrity SQLSTATEs to consistent HTTP responses. Added a shared translator for `23505` and `23503`.
-- The UI already covered create, list/detail, and activate/deactivate, but lacked edit and permanent delete controls for owned posts. Added both using existing `PATCH` and `DELETE` API contracts.
-- Compose published host port 5433 to container port 5433, while PostgreSQL listens on 5432. Corrected the mapping to `5433:5432`.
+## System reviewed
 
-## Schema and ERD relationships
+PostgreSQL 16 schema from Alembic revisions 0001–0003 and standalone `sql/01_schema_ddl.sql`; idempotent seed `sql/02_data_seed.sql`; five analytics queries in `sql/03_business_queries.sql`; concurrency demo in `sql/04_concurrency_demo.sql`; FastAPI routers/models; static client and view-backed analytics dashboard.
 
-The final schema is the result of Alembic `0001_initial` followed by `0002_normalize_post_preferences_and_keys`; the standalone SQL files reproduce that final PostgreSQL schema.
+The course PDF names MySQL/InnoDB. This repository follows the previously approved PostgreSQL variant: SQLSTATE 23505/23503 and PostgreSQL `FOR UPDATE` provide corresponding database behavior. The scripts are PostgreSQL-specific, not MySQL Workbench scripts.
 
-```mermaid
-erDiagram
-  USERS ||--o{ ROOMMATE_POSTS : authors
-  ROOMMATE_POSTS ||--o| SEEKER_LIFESTYLES : has_seeker_preferences
-  ROOMMATE_POSTS ||--o| HOUSEHOLD_RULES : has_household_rules
-  ROOMMATE_POSTS ||--o{ POST_IMAGES : displays
-  USERS ||--o{ FAVORITES : saves
-  ROOMMATE_POSTS ||--o{ FAVORITES : is_saved
-  ROOMMATE_POSTS ||--o{ CONVERSATIONS : discusses
-  USERS ||--o{ CONVERSATIONS : starts
-  CONVERSATIONS ||--o{ MESSAGES : contains
-  USERS ||--o{ MESSAGES : sends
-```
+## Pros
 
-`users` stores account/profile data. `roommate_posts` stores common listing attributes; a deferred constraint trigger enforces exactly one matching preference subtype (`seeker_lifestyles` or `household_rules`) for each post. Images, favorites, conversations, and messages are separate child/association tables. Foreign keys cascade on parent deletion. Favorites are unique by `(user_id, post_id)` and conversations by `(post_id, starter_user_id)`.
+- Foreign keys, unique keys, check constraints, cascades, and a deferred cross-table trigger protect data invariants at the database layer.
+- Preferences, favorites, conversations, messages, and images are normalized into relational child/association tables.
+- SQLAlchemy writes are transactional; API commits roll back and translate PostgreSQL unique/FK conflicts to understandable HTTP 409 responses.
+- Favorite writes lock the parent listing row until commit, while a unique association key remains a second duplicate guard.
+- Dynamic reporting views feed the live dashboard; aggregates are calculated when queried rather than stored as stale totals.
+- Public listing DTOs omit account email and profile introduction; profile details require authentication.
+- The 52-listing seed spans complementary listing types, four cities, varied amounts, dates, and preferences. It is deterministic and rerunnable.
 
-## 3NF notes
+## Cons and limits
 
-- Every relation has a primary key; non-key attributes describe that row's key. User email and the two association pairs have declared alternate-key uniqueness.
-- No list-valued or repeating image/preference/message values are embedded in a post row. These facts are represented by child relations.
-- User profile fields depend on `user_id`; listing facts depend on `post_id`; preference facts depend on their subtype `post_id`; message facts depend on `message_id`.
-- This removes the original JSON preference columns and avoids update anomalies from repeating preference attributes. Subtype-specific attributes are isolated and one-to-one with a post.
-- The subtype rule is enforced by a deferred PostgreSQL constraint trigger because an ordinary FK cannot enforce “exactly one of two subtype rows” across tables.
-- This is a practical 3NF assessment under the current functional dependencies. It assumes email is the sole candidate key for users and that no separate address, amenity, or payment domain has been introduced.
+- The subtype trigger is harder to reason about and migrate than a single-table constraint; tests and transaction-aware migration review are needed when post types change.
+- Free-text locations create spelling variants and exact-match misses.
+- Type-dependent monthly amount columns permit irrelevant NULLs and force the application to interpret the active amount.
+- Message participant membership is enforced by the API, not a database constraint; direct SQL access could bypass that authorization rule.
+- The analytics are descriptive summaries over synthetic seed data, not evidence of user demand, matching accuracy, or financial ROI.
+- The current app has no invoice, payment-card, TCKN, or legal-document entity. Gapless numbering is therefore out of scope; PostgreSQL sequences cannot promise gaplessness through rollback.
+- This audit does not certify KVKK/GDPR compliance or show a production load, backup/restore, privacy-impact, or live-browser walkthrough.
 
-## Critical SQL patterns in the application
+## Audit judgment
 
-The application constructs parameterized SQLAlchemy statements; representative SQL equivalents are:
-
-```sql
--- Filter active listings and join photo rows for listing cards.
-SELECT p.post_id, p.title, p.city, p.district, i.object_key
-FROM roommate_posts AS p
-LEFT JOIN post_images AS i ON i.post_id = p.post_id
-WHERE p.is_active = TRUE AND p.post_type = :post_type
-  AND (:city IS NULL OR p.city ILIKE :city)
-ORDER BY p.created_at DESC
-LIMIT 100;
-
--- Count listing supply by city/type; used for reporting/analysis.
-SELECT city, post_type, COUNT(*) AS active_listing_count,
-       AVG(COALESCE(monthly_share, monthly_budget)) AS avg_monthly_amount
-FROM roommate_posts
-WHERE is_active = TRUE
-GROUP BY city, post_type
-ORDER BY city, post_type;
-
--- Transactional creation: parent plus exactly one preference subtype.
-BEGIN;
-INSERT INTO roommate_posts (...) VALUES (...);
-INSERT INTO seeker_lifestyles (...) VALUES (...);
-COMMIT;
-```
-
-Production paths also use joins for saved listings and conversations, and transactions through SQLAlchemy `Session.commit()`. PostgreSQL's deferred subtype trigger validates the parent/subtype combination at commit. The GROUP BY example is an audit/report query, not currently an endpoint query.
-
-## AI Final Audit
-
-### Pros
-
-- PostgreSQL keys, unique constraints, foreign keys, cascading deletes, and subtype validation protect integrity independently of the browser.
-- Normalized preference and interaction tables support independent querying and avoid duplicated embedded data.
-- Named constraints and SQLSTATE-aware API handling make unique and referential conflicts understandable to clients (HTTP 409).
-- UUID keys and parameterized ORM statements suit a multi-user web application and reduce accidental key disclosure/payload injection risks.
-- Alembic migrations remain the application deployment source of truth; standalone SQL supports classroom inspection and manual lab setup.
-
-### Cons and limits
-
-- The deferred cross-table subtype trigger is more complex than a simple FK/check and needs careful migration review when post types evolve.
-- `city` and `district` are free-text fields, so spelling variants weaken filtering and geographic reporting; a normalized location catalog would improve consistency.
-- `monthly_budget` and `monthly_share` have type-dependent meanings in the same table, requiring application logic and allowing irrelevant nullable values at the database level.
-- `messages.sender_user_id` and conversation membership are independently valid FKs, but the database does not ensure the sender is one of that conversation's participants; the API currently enforces this authorization rule.
-- Search uses ordinary indexes; case-insensitive matching and combined filters may need functional/composite indexes after query-plan review at larger scale.
-- `updated_at` relies on ORM writes and does not update for out-of-band SQL changes.
-- Seed account hashes are intentionally non-login placeholders; register a real account in the UI for authenticated CRUD demonstrations. Seed listings are public and available for browse/matching demonstrations.
+The project now has a coherent PostgreSQL Lab 3 implementation for schema integrity, query analysis, transaction locking, live CRUD, and dynamic database-view analytics. Remaining evidence-dependent items are instructor-recorded PostgreSQL approval, verified live deployment walkthrough, original Lab 1/2 feedback absent from the repository, and four actual members personalizing/owning the reflection drafts. See the dossier for specific criteria and rehearsal steps.
