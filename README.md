@@ -42,6 +42,19 @@ docker compose up --build
 
 The API waits for PostgreSQL, then applies Alembic migrations before starting. PostgreSQL data and uploaded images persist in named Docker volumes. Stop containers with `docker compose down`; remove local database and images with `docker compose down --volumes`.
 
+PostgreSQL is available on host port `5433` (container port `5432`). The API uses the internal Compose connection. The web app supports listing create, read, update, delete, and active/inactive status changes after signing in.
+
+### Run the standalone SQL files
+
+For a manual lab setup, create an empty PostgreSQL database and apply the schema and sample listings in order:
+
+```sh
+psql "$DATABASE_URL" -f sql/001_schema.sql
+psql "$DATABASE_URL" -f sql/002_seed.sql
+```
+
+Use either the standalone DDL or Alembic migrations to initialize a database, not both. The seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
+
 ### Publish through Cloudflare Tunnel
 
 Create a remotely managed tunnel in the Cloudflare dashboard and copy its **tunnel token** into `CLOUDFLARE_TUNNEL_TOKEN` in `.env`. A tunnel ID alone cannot authenticate a `cloudflared` connector; Cloudflare requires the tunnel token (or a credentials JSON file for locally managed tunnels). Add a Published application route for `homematch.sadecekedi.com.tr` with service `http://web:80`, then start the tunnel profile:
@@ -89,6 +102,8 @@ All request and response payloads are JSON except photo uploads (`multipart/form
 | `GET` | `/me/conversations` | Member | List conversations |
 | `GET`, `POST` | `/conversations/{id}/messages` | Participants | Read/send messages |
 
+PostgreSQL integrity errors are translated to HTTP 409 responses: SQLSTATE `23505` reports a duplicate/unique conflict, and `23503` reports a foreign-key relationship conflict. The unique case can be demonstrated with duplicate registration; foreign-key constraints also protect writes that race with a concurrent delete.
+
 Post type values are `looking_for_room` and `looking_for_roommate`. Registration requires email, password (10+ characters), display name, and a 20–1200 character introduction. Post creation validates the fields required for its selected type. The generated OpenAPI document is the detailed contract for field types and error responses.
 
 ## Project layout
@@ -96,6 +111,7 @@ Post type values are `looking_for_room` and `looking_for_roommate`. Registration
 ```text
 .
 ├── frontend/             # Static responsive client and Nginx API proxy
+├── sql/                  # Standalone PostgreSQL DDL and demo seed listings
 ├── models/               # SQLAlchemy entities
 ├── migrations/           # Alembic schema migrations
 ├── routers/              # Auth, posts, profile, health, and messaging routes
@@ -105,5 +121,7 @@ Post type values are `looking_for_room` and `looking_for_roommate`. Registration
 ├── docker-compose.yml    # Web, API, and PostgreSQL services
 └── main.py               # FastAPI app and route registration
 ```
+
+The schema, ERD relationship summary, 3NF reasoning, representative JOIN/GROUP BY/transaction SQL, and AI Final Audit pros/cons are in [SQL_FINAL_AUDIT.md](SQL_FINAL_AUDIT.md).
 
 The first migration runs automatically in Compose. When changing database models, create and review a new Alembic migration before shipping the change. This is an MVP foundation; it does not include moderation, payment collection, rent transfers, or real-time messaging.

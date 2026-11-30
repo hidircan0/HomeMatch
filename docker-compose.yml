@@ -41,7 +41,7 @@ services:
       POSTGRES_USER: "${POSTGRES_USER:-homematch}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-homematch_dev}"
     ports:
-      - "127.0.0.1:5433:5433"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
