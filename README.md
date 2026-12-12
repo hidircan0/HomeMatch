@@ -55,7 +55,9 @@ psql "host=localhost port=5433 dbname=$POSTGRES_DB user=$POSTGRES_USER" -f sql/0
 psql "host=localhost port=5433 dbname=$POSTGRES_DB user=$POSTGRES_USER" -f sql/02_data_seed.sql
 ```
 
-Use either the standalone DDL or Alembic migrations to initialize a database, not both. After starting Compose (which initializes with Alembic), add sample data with `docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/02_data_seed.sql`. Fixed IDs in the seed are deterministic fixture data; `ON CONFLICT DO NOTHING` makes reruns safe. The seed provides 52 listings across İstanbul, Ankara, İzmir, and Bursa, plus users and subtype preferences. Seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
+Use either the standalone DDL or Alembic migrations to initialize a database, not both. After starting Compose (which initializes with Alembic), add sample data with `docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/02_data_seed.sql`. Fixed IDs in the seed are deterministic fixture data; `ON CONFLICT DO NOTHING` makes reruns safe. The seed provides 12 users, 52 listings across İstanbul, Ankara, İzmir, and Bursa with their subtype preferences, plus 40 favorites, 24 conversations, and 72 messages so the analytics queries return data. Seed users are browse-data owners with disabled placeholder password hashes; create an account through the UI to demonstrate authenticated CRUD.
+
+`sql/03_business_queries.sql` runs the analytics queries and reads the three views: `vw_platform_kpis`, `vw_listing_analytics`, and `vw_users_masked`. `vw_users_masked` is a read-only, PII-minimized projection of `users`: it shows `user_id`, `display_name`, and a masked email (`a***@domain.com`), and never includes `password_hash`.
 
 ### Publish through Cloudflare Tunnel
 
@@ -105,7 +107,7 @@ All request and response payloads are JSON except photo uploads (`multipart/form
 | `GET` | `/me/conversations` | Member | List conversations |
 | `GET`, `POST` | `/conversations/{id}/messages` | Participants | Read/send messages |
 
-PostgreSQL integrity errors are translated to HTTP 409 responses: SQLSTATE `23505` reports a duplicate/unique conflict, and `23503` reports a foreign-key relationship conflict. The unique case can be demonstrated with duplicate registration; foreign-key constraints also protect writes that race with a concurrent delete.
+PostgreSQL integrity errors are translated to client errors: SQLSTATE `23505` (duplicate/unique conflict) and `23503` (foreign-key relationship conflict) return HTTP 409, and `23514` (check-constraint violation) returns HTTP 422. The unique case can be demonstrated with duplicate registration; foreign-key constraints also protect writes that race with a concurrent delete.
 
 Post type values are `looking_for_room` and `looking_for_roommate`. Registration requires email, password (10+ characters), display name, and a 20–1200 character introduction. Post creation validates the fields required for its selected type. The generated OpenAPI document is the detailed contract for field types and error responses.
 
@@ -131,4 +133,4 @@ Post type values are `looking_for_room` and `looking_for_roommate`. Registration
 
 The extracted course criteria are in [Lab3_Specification.md](Lab3_Specification.md). This README documents the project layout, setup, API, PostgreSQL scripts, and application workflow.
 
-The first migration runs automatically in Compose. When changing database models, create and review a new Alembic migration before shipping the change. This is an MVP foundation; it does not include moderation, payment collection, rent transfers, or real-time messaging.
+Alembic migrations (`0001`–`0005`) run automatically in Compose and produce the same schema as `sql/01_schema_ddl.sql`. When changing database models, create and review a new Alembic migration before shipping the change. This is an MVP foundation; it does not include moderation, payment collection, rent transfers, or real-time messaging.

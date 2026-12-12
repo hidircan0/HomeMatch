@@ -97,3 +97,6 @@ ORDER BY post_type, engagement_rank, city;
 -- Q6: Dynamic view-backed current dashboard, the same views read by the API.
 SELECT * FROM vw_platform_kpis;
 SELECT * FROM vw_listing_analytics ORDER BY active_listing_count DESC, city, district;
+
+-- Q7: PII-minimized member directory (no password hash, masked email).
+SELECT * FROM vw_users_masked ORDER BY display_name;
