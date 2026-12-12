@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 
 def commit_or_raise_http(db: Session) -> None:
-    """Commit a write and map PostgreSQL 23505/23503 errors to HTTP 409."""
+    """Commit a write and map PostgreSQL integrity errors to HTTP 409/422."""
     try:
         db.commit()
     except IntegrityError as exc:
@@ -22,5 +22,10 @@ def commit_or_raise_http(db: Session) -> None:
             raise HTTPException(
                 status_code=409,
                 detail="İşlem ilişkili kayıtlar nedeniyle tamamlanamadı. Önce bağlı kayıtları kaldırın.",
+            ) from exc
+        if sqlstate == "23514":
+            raise HTTPException(
+                status_code=422,
+                detail="Girilen değerler veritabanı kurallarıyla uyuşmuyor.",
             ) from exc
         raise

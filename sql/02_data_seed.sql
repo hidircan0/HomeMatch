@@ -146,4 +146,60 @@ BEGIN
     ON CONFLICT DO NOTHING;
   END LOOP;
 END $$;
+
+-- Engagement activity so analytics queries Q3–Q5 have data on a fresh seed:
+-- 40 favorites, 24 conversations, and 72 messages. Each favorite/conversation
+-- targets a distinct post (7 and 11 are coprime with 52), the member is never
+-- the post author, and only the starter or the post author sends messages.
+DO $$
+DECLARE
+  k INTEGER;
+  j INTEGER;
+  post_uuid UUID;
+  member_uuid UUID;
+  author_uuid UUID;
+  conversation_uuid UUID;
+  started_at TIMESTAMPTZ;
+BEGIN
+  FOR k IN 1..40 LOOP
+    post_uuid := ('20000000-0000-4000-8000-' || lpad((((k*7)%52)+1)::TEXT,12,'0'))::UUID;
+    SELECT author_user_id INTO author_uuid FROM roommate_posts WHERE post_id = post_uuid;
+    member_uuid := ('10000000-0000-4000-8000-' || lpad((((k*5)%12)+1)::TEXT,12,'0'))::UUID;
+    IF member_uuid = author_uuid THEN
+      member_uuid := ('10000000-0000-4000-8000-' || lpad(((((k*5)+1)%12)+1)::TEXT,12,'0'))::UUID;
+    END IF;
+    INSERT INTO favorites (favorite_id,user_id,post_id,created_at)
+    VALUES (('30000000-0000-4000-8000-' || lpad(k::TEXT,12,'0'))::UUID, member_uuid, post_uuid,
+            now() - make_interval(days => k % 14, hours => k % 24))
+    ON CONFLICT DO NOTHING;
+  END LOOP;
+
+  FOR k IN 1..24 LOOP
+    post_uuid := ('20000000-0000-4000-8000-' || lpad((((k*11)%52)+1)::TEXT,12,'0'))::UUID;
+    SELECT author_user_id INTO author_uuid FROM roommate_posts WHERE post_id = post_uuid;
+    member_uuid := ('10000000-0000-4000-8000-' || lpad((((k*7)%12)+1)::TEXT,12,'0'))::UUID;
+    IF member_uuid = author_uuid THEN
+      member_uuid := ('10000000-0000-4000-8000-' || lpad(((((k*7)+1)%12)+1)::TEXT,12,'0'))::UUID;
+    END IF;
+    conversation_uuid := ('40000000-0000-4000-8000-' || lpad(k::TEXT,12,'0'))::UUID;
+    started_at := now() - make_interval(days => k % 14, hours => (k*3) % 24);
+    INSERT INTO conversations (conversation_id,post_id,starter_user_id,created_at)
+    VALUES (conversation_uuid, post_uuid, member_uuid, started_at)
+    ON CONFLICT DO NOTHING;
+
+    FOR j IN 1..((k % 3) + 2) LOOP
+      INSERT INTO messages (message_id,conversation_id,sender_user_id,body,created_at)
+      VALUES (('50000000-0000-4000-8000-' || lpad((k*10+j)::TEXT,12,'0'))::UUID, conversation_uuid,
+              CASE WHEN j % 2 = 1 THEN member_uuid ELSE author_uuid END,
+              CASE j
+                WHEN 1 THEN 'Merhaba, ilan hâlâ güncel mi? Taşınma tarihim uygun görünüyor.'
+                WHEN 2 THEN 'Merhaba, evet güncel. Ev kurallarımızı ve faturaları konuşabiliriz.'
+                WHEN 3 THEN 'Harika, bu hafta evi görmeye gelebilir miyim?'
+                ELSE 'Olur, hafta sonu öğleden sonra uygun.'
+              END,
+              started_at + make_interval(days => j - 1, hours => j))
+      ON CONFLICT DO NOTHING;
+    END LOOP;
+  END LOOP;
+END $$;
 COMMIT;

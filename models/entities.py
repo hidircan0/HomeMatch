@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, Uuid, func
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database import Base
@@ -46,6 +46,14 @@ class User(Base):
 
 class RoommatePost(Base):
     __tablename__ = "roommate_posts"
+    __table_args__ = (
+        CheckConstraint("post_type IN ('looking_for_room', 'looking_for_roommate')", name="ck_post_type"),
+        CheckConstraint(
+            "(post_type = 'looking_for_room' AND monthly_budget IS NOT NULL AND monthly_share IS NULL)"
+            " OR (post_type = 'looking_for_roommate' AND monthly_share IS NOT NULL AND monthly_budget IS NULL)",
+            name="ck_post_amount_matches_type",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column("post_id", Uuid, primary_key=True, default=uuid.uuid4)
     author_id: Mapped[uuid.UUID] = mapped_column("author_user_id", ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
@@ -62,8 +70,8 @@ class RoommatePost(Base):
     monthly_share: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
     room_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     total_roommates: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    utilities_note: Mapped[str] = mapped_column(String(300), default="")
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    utilities_note: Mapped[str] = mapped_column(String(300), default="", server_default=text("''"))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

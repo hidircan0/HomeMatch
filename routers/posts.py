@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from database import get_db
@@ -176,20 +176,23 @@ def delete_post(post_id: uuid.UUID, user: User = Depends(get_current_user), db: 
 
 
 @router.post("/{post_id}/images", response_model=dict, status_code=status.HTTP_201_CREATED)
-async def upload_post_image(
+def upload_post_image(
     post_id: uuid.UUID,
     file: UploadFile = File(...),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    post = db.scalar(select(RoommatePost).options(joinedload(RoommatePost.images)).where(RoommatePost.id == post_id))
+    # Lock the listing row until commit so concurrent uploads cannot exceed the quota.
+    post = db.scalar(select(RoommatePost).where(RoommatePost.id == post_id).with_for_update())
     if post is None or post.author_id != user.id:
         raise HTTPException(status_code=404, detail="İlan bulunamadı.")
-    if len(post.images) >= 5:
+    image_count = db.scalar(select(func.count()).select_from(PostImage).where(PostImage.post_id == post.id))
+    if image_count >= 5:
         raise HTTPException(status_code=400, detail="Bir ilana en fazla 5 fotoğraf eklenebilir.")
     if file.content_type not in ALLOWED_IMAGES:
         raise HTTPException(status_code=415, detail="JPEG, PNG veya WebP yükleyin.")
-    data = await file.read(MAX_IMAGE_BYTES + 1)
+    # Sync endpoint (threadpool): the row lock above must not block the event loop.
+    data = file.file.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="Fotoğraf boyutu en fazla 10 MB olabilir.")
     extension, validate = ALLOWED_IMAGES[file.content_type]

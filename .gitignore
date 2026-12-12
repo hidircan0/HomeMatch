@@ -10,3 +10,7 @@ Squad_XX_FinalReport.pdf
 LAB3_FINAL_DOSSIER.md
 SQL_FINAL_AUDIT.md
 Schema_Review_HomeMatch.md
+# Local report documents: never commit
+Squad_*_FinalReport.*
+*_FinalReport.md
+*_FinalReport.pdf
